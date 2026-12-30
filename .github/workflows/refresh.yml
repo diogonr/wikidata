@@ -1,0 +1,55 @@
+name: Refresh Wikidata properties
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * 1'
+
+concurrency: refresh-wikidata-properties
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    if: github.repository == 'diogonr/wikidata' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Generate property bindings
+        id: generate
+        run: |
+          curl --fail --silent --show-error --retry 3 --max-time 120 \
+            --user-agent 'WikidataRustCatalog/1.0 (https://github.com/diogonr/wikidata)' \
+            --get https://query.wikidata.org/sparql \
+            --data-urlencode query@tools/properties.rq --data-urlencode format=json \
+            --output "$RUNNER_TEMP/properties.json"
+          python3 tools/properties.py "$RUNNER_TEMP/properties.json"
+          if ! git diff --quiet -- src/ids/consts/properties.rs; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check generated bindings
+        if: steps.generate.outputs.changed == 'true'
+        run: |
+          cargo fmt -- --check
+          cargo test --all-features
+      - name: Publish tested bindings for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        if: steps.generate.outputs.changed == 'true'
+        run: |
+          gh auth setup-git
+          file=src/ids/consts/properties.rs
+          branch="chore/properties-$(git hash-object "$file" | cut -c1-12)"
+          if ! git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -- "$file"
+            git commit -m 'chore(ids): refresh Wikidata property bindings'
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/master...$branch"
+          echo "[Review changes and choose Create draft pull request]($url?quick_pull=1&title=chore%28ids%29%3A+refresh+Wikidata+property+bindings)" >> "$GITHUB_STEP_SUMMARY"

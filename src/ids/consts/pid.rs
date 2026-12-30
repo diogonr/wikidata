@@ -28,7 +28,7 @@ pid_consts! {
     SEX_OR_GENDER => 21,
     CITIZENSHIP => 27,
     PLACE_OF_BIRTH => 19,
-    PLACE_OF_DEATH => 570,
+    PLACE_OF_DEATH => 20,
     FATHER => 22,
     UNMARRIED_PARTNER => 451,
     CHILD => 40,
@@ -44,3 +44,5 @@ pid_consts! {
     YT_CHANNEL_ID => 2397,
     IG_USERNAME => 2003,
 }
+
+include!("properties.rs");

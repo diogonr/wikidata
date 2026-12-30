@@ -1,0 +1,5 @@
+SELECT ?p ?label ?type ?description WHERE {
+  ?p wikibase:propertyType ?type .
+  OPTIONAL { ?p rdfs:label ?label FILTER(lang(?label)="en") }
+  OPTIONAL { ?p schema:description ?description FILTER(lang(?description)="en") }
+}
