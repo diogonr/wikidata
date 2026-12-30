@@ -49,8 +49,15 @@ for pid, row in sorted(rows.items()):
             continue
         if names[name] != pid:
             name += f"_P{pid}"
+    if name in names:
+        raise ValueError(f"Duplicate constant {name} for P{pid}")
     names[name] = pid
     note = " ".join(f"{label or 'P' + str(pid)} ({datatype}) {description}".split())
     lines.extend([f"    // {note}", f"    {name} => {pid},"])
 lines.append("}")
+if output.exists():
+    old = re.findall(r"(\w+) => (\d+),", output.read_text())
+    changed = [f"{key} (P{value})" for key, value in old if names.get(key) != int(value)]
+    if changed:
+        raise ValueError(f"Review removed or reassigned constants: {', '.join(changed)}")
 output.write_text("\n".join(lines) + "\n")
